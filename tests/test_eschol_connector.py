@@ -628,6 +628,11 @@ class EscholConnectorTest(TestCase):
         result_text = DEPOSIT_RESULT.format(self.article.pk)
         debug_mock.assert_called_once_with(result_text)
 
+    def test_invalid_issue_number(self):
+        issue = helpers.create_issue(self.journal, number="1/2", articles=[self.article])
+        apub = logic.send_article(self.article, True, None)
+        self.assertFalse(apub.success)
+
     @patch.object(utils.logger.PrefixedLoggerAdapter, 'info')
     def test_is_not_configured(self, info_mock):
         self.assertFalse(logic.is_configured())
