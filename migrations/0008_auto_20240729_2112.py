@@ -4,18 +4,17 @@ from django.db import migrations
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('eschol', '0007_articlepublicationhistory_issuepublicationhistory'),
+        ("eschol", "0007_articlepublicationhistory_issuepublicationhistory"),
     ]
 
     operations = [
         migrations.AlterModelOptions(
-            name='articlepublicationhistory',
-            options={'ordering': ['-date']},
+            name="articlepublicationhistory",
+            options={"ordering": ["-date"]},
         ),
         migrations.AlterModelOptions(
-            name='issuepublicationhistory',
-            options={'ordering': ['-date']},
+            name="issuepublicationhistory",
+            options={"ordering": ["-date"]},
         ),
     ]

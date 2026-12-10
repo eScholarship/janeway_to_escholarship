@@ -14,22 +14,27 @@ from journal.models import ArticleOrdering, SectionOrdering
 from core.models import File, XSLFile
 from core.files import PDF_MIMETYPES
 
-from plugins.eschol.models import (JournalUnit,
-                                   EscholArticle,
-                                   AccessToken,
-                                   ArticlePublicationHistory,
-                                   IssuePublicationHistory)
+from plugins.eschol.models import (
+    JournalUnit,
+    EscholArticle,
+    AccessToken,
+    ArticlePublicationHistory,
+    IssuePublicationHistory,
+)
 
 from utils import logic as utils_logic
 from utils.logger import get_logger
+
 logger = get_logger(__name__)
 
-VALID_RIGHTS = ["https://creativecommons.org/licenses/by/4.0/",
-                "https://creativecommons.org/licenses/by-sa/4.0/",
-                "https://creativecommons.org/licenses/by-nd/4.0/",
-                "https://creativecommons.org/licenses/by-nc/4.0/",
-                "https://creativecommons.org/licenses/by-nc-sa/4.0/",
-                "https://creativecommons.org/licenses/by-nc-nd/4.0/"]
+VALID_RIGHTS = [
+    "https://creativecommons.org/licenses/by/4.0/",
+    "https://creativecommons.org/licenses/by-sa/4.0/",
+    "https://creativecommons.org/licenses/by-nd/4.0/",
+    "https://creativecommons.org/licenses/by-nc/4.0/",
+    "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+    "https://creativecommons.org/licenses/by-nc-nd/4.0/",
+]
 
 DEPOSIT_QUERY = """mutation depositItem($item: DepositItemInput!) {
     depositItem(input: $item) {
@@ -53,36 +58,44 @@ ISSUE_QUERY = """mutation updateIssue($input: UpdateIssueInput!){
 }
 """
 
+
 def save_article_file(output, article, original_filename, kwargs=None):
     filename = str(uuid4()) + str(os.path.splitext(original_filename)[1])
-    folder_structure = os.path.join(settings.BASE_DIR, 'files', 'articles', str(article.id))
+    folder_structure = os.path.join(
+        settings.BASE_DIR, "files", "articles", str(article.id)
+    )
 
     if not os.path.exists(folder_structure):
         os.makedirs(folder_structure)
 
     fpath = os.path.join(folder_structure, filename)
-    with open(fpath, 'wb') as f:
+    with open(fpath, "wb") as f:
         f.write(output)
 
-    new_file = File.objects.create(original_filename=original_filename,
-                                   uuid_filename=filename,
-                                   is_galley=False,
-                                   article_id=article.pk,
-                                    **kwargs)
+    new_file = File.objects.create(
+        original_filename=original_filename,
+        uuid_filename=filename,
+        is_galley=False,
+        article_id=article.pk,
+        **kwargs,
+    )
 
     new_file.save()
 
     return new_file
 
+
 def send_to_eschol(query, variables, sleep=10):
     url = settings.ESCHOL_API_URL
-    params = {'access': settings.ESCHOL_ACCESS_TOKEN}
+    params = {"access": settings.ESCHOL_ACCESS_TOKEN}
     headers = {"Privileged": settings.ESCHOL_PRIV_KEY}
-    r = requests.post(url,
-                     params=params,
-                     json={'query': query, 'variables': variables},
-                     headers=headers,
-                     timeout=(20, 30))
+    r = requests.post(
+        url,
+        params=params,
+        json={"query": query, "variables": variables},
+        headers=headers,
+        timeout=(20, 30),
+    )
     # Sometimes submit throws a deadlock error that comes back in the
     # API text response (rather than as an error code or a proper json error message)
     # Once we move off of submit-style backend for the API we should be able
@@ -97,8 +110,9 @@ def send_to_eschol(query, variables, sleep=10):
             logger.error(f"Deadlock sleep max reached: {variables}")
     return r
 
+
 def get_provisional_id(article):
-    if hasattr(settings, 'ESCHOL_API_URL'):
+    if hasattr(settings, "ESCHOL_API_URL"):
         variables = {"input": {"sourceName": "janeway", "sourceID": str(article.pk)}}
         r = send_to_eschol(MINT_QUERY, variables)
         data = json.loads(r.text)
@@ -107,36 +121,46 @@ def get_provisional_id(article):
     # Return a fake ark if we're not connected to the API
     return "ark:/13030/qtXXXXXXXX"
 
+
 def get_file_url(article, fid):
     token = AccessToken.objects.create(article_id=article.pk, file_id=fid)
     token.generate_token()
-    url = article.journal.site_url(path=reverse('access_article_file',
-                                   kwargs={"article_id": article.pk,
-                                           "file_id": fid}))
+    url = article.journal.site_url(
+        path=reverse(
+            "access_article_file", kwargs={"article_id": article.pk, "file_id": fid}
+        )
+    )
     return f"{url}?access={token.token}"
 
+
 def get_supp_file_json(f, article, filename=None, title=None):
-    x = {"file": filename if filename else f.original_filename,
-         "contentType": f.mime_type,
-         "size": f.get_file_size(article),
-        "fetchLink": get_file_url(article, f.pk)}
+    x = {
+        "file": filename if filename else f.original_filename,
+        "contentType": f.mime_type,
+        "size": f.get_file_size(article),
+        "fetchLink": get_file_url(article, f.pk),
+    }
     if title:
         x.update({"title": title})
     return x
 
+
 def convert_data_availability(d):
-    types = {"Public repository": "publicRepo",
-            "Public repository: available after publication": "publicRepoLater",
-            "Supplemental files": "suppFiles",
-            "Within the manuscript": "withinManuscript",
-            "Available upon request": "onRequest",
-            "Managed by a third party": "thirdParty",
-            "Not available": "notAvail"}
+    types = {
+        "Public repository": "publicRepo",
+        "Public repository: available after publication": "publicRepoLater",
+        "Supplemental files": "suppFiles",
+        "Within the manuscript": "withinManuscript",
+        "Available upon request": "onRequest",
+        "Managed by a third party": "thirdParty",
+        "Not available": "notAvail",
+    }
 
     for f in d:
         if f.answer in types:
             return types.get(f.answer, None)
     return None
+
 
 def xml_galley_to_html(article, galley, epub):
     item = {}
@@ -147,14 +171,26 @@ def xml_galley_to_html(article, galley, epub):
         galley.xsl_file = XSLFile.objects.get(label=settings.DEFAULT_XSL_FILE_LABEL)
         galley.save()
 
-    context = {'article_content': galley.render(recover=True),
-               'default_css_url': get_default_css_url(article.journal),
-               'css_file': galley.css_file}
+    context = {
+        "article_content": galley.render(recover=True),
+        "default_css_url": get_default_css_url(article.journal),
+        "css_file": galley.css_file,
+    }
     r = render_to_string("eschol/escholarship.html", context)
-    s = force_bytes(r,  encoding="utf-8")
-    with Popen(['xmllint', '--html', '--xmlout', '--format', '--encode', 'utf-8', '/dev/stdin'],
-              stdin=PIPE,
-              stdout=PIPE) as p:
+    s = force_bytes(r, encoding="utf-8")
+    with Popen(
+        [
+            "xmllint",
+            "--html",
+            "--xmlout",
+            "--format",
+            "--encode",
+            "utf-8",
+            "/dev/stdin",
+        ],
+        stdin=PIPE,
+        stdout=PIPE,
+    ) as p:
         (output, _error_output) = p.communicate(s)
     if not epub:
         ark = get_provisional_id(article)
@@ -164,23 +200,35 @@ def xml_galley_to_html(article, galley, epub):
 
     short_ark = ark.split("/")[-1]
     html_filename = f"{short_ark}.html"
-    html_files = File.objects.filter(original_filename=html_filename, article_id=article.id)
+    html_files = File.objects.filter(
+        original_filename=html_filename, article_id=article.id
+    )
     if html_files.exists():
         html_files.delete()
-    kwargs = {'mime_type': "text/html",
-              'owner': article.owner,
-              'label': "Generated HTML",
-              'description': "HTML file generated from JATS for eschol"}
+    kwargs = {
+        "mime_type": "text/html",
+        "owner": article.owner,
+        "label": "Generated HTML",
+        "description": "HTML file generated from JATS for eschol",
+    }
     html_file = save_article_file(output, article, html_filename, kwargs=kwargs)
-    item.update({"id": ark,
-                 "contentLink": get_file_url(article, html_file.pk),
-                 "contentFileName": html_file.original_filename,})
+    item.update(
+        {
+            "id": ark,
+            "contentLink": get_file_url(article, html_file.pk),
+            "contentFileName": html_file.original_filename,
+        }
+    )
 
     # add xml and pdf to suppFiles
-    supp_files.append(get_supp_file_json(galley.file,
-                                         article,
-                                         filename=f"{short_ark}.xml",
-                                         title=f"[XML] {article.title}"))
+    supp_files.append(
+        get_supp_file_json(
+            galley.file,
+            article,
+            filename=f"{short_ark}.xml",
+            title=f"[XML] {article.title}",
+        )
+    )
 
     # look for the PDF galley there should only be one but
     # we'll take the first one regardless
@@ -189,15 +237,22 @@ def xml_galley_to_html(article, galley, epub):
     # mime_type = pdf
     pdfs = article.pdfs.filter(public=True)
     if len(pdfs) == 0:
-        pdfs = article.galley_set.filter(type="", file__mime_type__in=PDF_MIMETYPES, public=True)
+        pdfs = article.galley_set.filter(
+            type="", file__mime_type__in=PDF_MIMETYPES, public=True
+        )
 
     if len(pdfs) > 0:
-        supp_files.append(get_supp_file_json(pdfs[0].file,
-                                             article,
-                                             filename=f"{short_ark}.pdf",
-                                             title=f"[PDF] {article.title}"))
+        supp_files.append(
+            get_supp_file_json(
+                pdfs[0].file,
+                article,
+                filename=f"{short_ark}.pdf",
+                title=f"[PDF] {article.title}",
+            )
+        )
 
     return item, supp_files, epub
+
 
 def get_escholarticle(article):
     epubs = EscholArticle.objects.filter(article=article)
@@ -207,6 +262,7 @@ def get_escholarticle(article):
         msg = f"Multiple EscholArticles found for {article}"
         logger.error(msg)
     return epubs.first()
+
 
 def get_article_json(article, unit):
     source_name = "janeway"
@@ -221,24 +277,24 @@ def get_article_json(article, unit):
             logger.error(msg)
 
     item = {
-        "sourceName": source_name, # required
-        "sourceID": str(source_id), # required
+        "sourceName": source_name,  # required
+        "sourceID": str(source_id),  # required
         "sourceURL": article.journal.press.domain,
-        "submitterEmail": article.owner.email, # required
-        "title": article.title, # required
-        "type": "ARTICLE", # required
-        "published": article.date_published.strftime("%Y-%m-%d"), # required
-        "isPeerReviewed": article.peer_reviewed, # required
+        "submitterEmail": article.owner.email,  # required
+        "title": article.title,  # required
+        "type": "ARTICLE",  # required
+        "published": article.date_published.strftime("%Y-%m-%d"),  # required
+        "isPeerReviewed": article.peer_reviewed,  # required
         "contentVersion": "PUBLISHER_VERSION",
-        "journal": str(article.journal.name), # cast as str here, forces db to resolve
-        "units": [unit], # required
-        "pubRelation": "INTERNAL_PUB"
+        "journal": str(article.journal.name),  # cast as str here, forces db to resolve
+        "units": [unit],  # required
+        "pubRelation": "INTERNAL_PUB",
     }
 
     if article.abstract:
         item["abstract"] = article.abstract
 
-    if article.journal.issn and not article.journal.issn == '0000-0000':
+    if article.journal.issn and not article.journal.issn == "0000-0000":
         item["issn"] = article.journal.issn
 
     if article.date_submitted:
@@ -267,9 +323,9 @@ def get_article_json(article, unit):
             h = article.section.plural
         else:
             h = article.section.name
-        item["sectionHeader"] =  h
+        item["sectionHeader"] = h
 
-    keywords = list(filter(None, article.keywords.all().values_list('word', flat=True)))
+    keywords = list(filter(None, article.keywords.all().values_list("word", flat=True)))
     if len(keywords) > 0:
         item["keywords"] = keywords
 
@@ -295,35 +351,47 @@ def get_article_json(article, unit):
 
     issue = article.issue
     if issue:
-        if SectionOrdering.objects.filter(issue=issue, section=article.section).exists():
-            sorder = SectionOrdering.objects.get(issue=issue, section=article.section).order + 1
+        if SectionOrdering.objects.filter(
+            issue=issue, section=article.section
+        ).exists():
+            sorder = (
+                SectionOrdering.objects.get(issue=issue, section=article.section).order
+                + 1
+            )
         else:
             # get the section ids from all of the articles in order
             section_ids = list(
-                issue.get_sorted_articles()\
-                    .values_list('section__pk', flat=True)\
+                issue.get_sorted_articles().values_list("section__pk", flat=True)
             )
             # reduce the list to distinct section ids
             # find the placement of this article's section
             # add one because jschol starts at 1
             sorder = list(dict.fromkeys(section_ids)).index(article.section.pk) + 1
-        if ArticleOrdering.objects.filter(issue=issue,
-                                          section=article.section,
-                                          article=article).exists():
-            aorder = ArticleOrdering.objects.get(issue=issue,
-                                                 section=article.section,
-                                                 article=article).order + 1
+        if ArticleOrdering.objects.filter(
+            issue=issue, section=article.section, article=article
+        ).exists():
+            aorder = (
+                ArticleOrdering.objects.get(
+                    issue=issue, section=article.section, article=article
+                ).order
+                + 1
+            )
         else:
-            aorder = list(
-                issue.get_sorted_articles()\
-                    .filter(section=article.section)\
-                    .values_list('pk', flat=True)
-            ).index(article.pk) + 1
-        issue_vars = {"volume": str(issue.volume),
-                      "issue": str(issue.issue),
-                      "issueTitle": issue.issue_title,
-                      "issueDate": issue.date.strftime("%Y-%m-%d"),
-                      "orderInSection": int(str(sorder) + str(aorder).zfill(4))}
+            aorder = (
+                list(
+                    issue.get_sorted_articles()
+                    .filter(section=article.section)
+                    .values_list("pk", flat=True)
+                ).index(article.pk)
+                + 1
+            )
+        issue_vars = {
+            "volume": str(issue.volume),
+            "issue": str(issue.issue),
+            "issueTitle": issue.issue_title,
+            "issueDate": issue.date.strftime("%Y-%m-%d"),
+            "orderInSection": int(str(sorder) + str(aorder).zfill(4)),
+        }
         if issue.issue_description:
             issue_vars["issueDescription"] = issue.issue_description
         if issue.short_description:
@@ -335,15 +403,12 @@ def get_article_json(article, unit):
         if fa.is_corporate:
             parts = {"organization": fa.institution}
         else:
-            parts = {"fname": fa.first_name,
-                     "lname": fa.last_name}
+            parts = {"fname": fa.first_name, "lname": fa.last_name}
             if fa.institution:
                 parts.update({"institution": fa.institution})
             if fa.middle_name:
                 parts.update({"mname": fa.middle_name})
-        author = {
-            "nameParts": parts
-        }
+        author = {"nameParts": parts}
         if fa.email:
             author.update({"email": fa.email})
         if fa.orcid:
@@ -351,7 +416,7 @@ def get_article_json(article, unit):
         authors.append(author)
 
     if len(authors) > 0:
-        item["authors"]  = authors
+        item["authors"] = authors
 
     # funders = []
     # for f in article.funders.all():
@@ -364,10 +429,17 @@ def get_article_json(article, unit):
 
     rg = article.get_render_galley
 
-    if not rg and article.galley_set.filter(file__mime_type="application/pdf",
-                                            public=True).exists():
-        rg = article.galley_set.filter(file__mime_type="application/pdf", public=True)\
-                               .order_by("sequence",)[0]
+    if (
+        not rg
+        and article.galley_set.filter(
+            file__mime_type="application/pdf", public=True
+        ).exists()
+    ):
+        rg = article.galley_set.filter(
+            file__mime_type="application/pdf", public=True
+        ).order_by(
+            "sequence",
+        )[0]
 
     supp_files = []
     img_files = []
@@ -376,24 +448,33 @@ def get_article_json(article, unit):
         if rg.is_remote:
             item.update({"externalLinks": [rg.remote_file]})
         elif rg.file:
-            if rg.file.mime_type in ('application/xml', 'text/xml'):
+            if rg.file.mime_type in ("application/xml", "text/xml"):
                 fields, supp_files, epub = xml_galley_to_html(article, rg, epub)
                 item.update(fields)
             else:
-                item.update({
-                    "contentLink": get_file_url(article, rg.file.pk),
-                    "contentFileName": rg.file.original_filename,
-                })
+                item.update(
+                    {
+                        "contentLink": get_file_url(article, rg.file.pk),
+                        "contentFileName": rg.file.original_filename,
+                    }
+                )
 
             for imgf in rg.images.all():
-                flink = imgf.remote_url if imgf.is_remote else get_file_url(article, imgf.pk)
+                flink = (
+                    imgf.remote_url
+                    if imgf.is_remote
+                    else get_file_url(article, imgf.pk)
+                )
                 img_files.append({"file": imgf.original_filename, "fetchLink": flink})
 
             if rg.css_file:
                 css = rg.css_file
-                flink = css.remote_url if css.is_remote else get_file_url(article, css.pk)
-                item.update({"cssFiles": [{"file": css.original_filename, "fetchLink": flink}]})
-
+                flink = (
+                    css.remote_url if css.is_remote else get_file_url(article, css.pk)
+                )
+                item.update(
+                    {"cssFiles": [{"file": css.original_filename, "fetchLink": flink}]}
+                )
 
     for f in article.supplementary_files.all():
         supp_files.append(get_supp_file_json(f.file, article, title=f.label))
@@ -407,27 +488,26 @@ def get_article_json(article, unit):
     local_ids = []
     for i in article.identifiers.all():
         if i.id_type == "doi":
-            x = {"id": i.identifier,
-                "scheme": "DOI"}
+            x = {"id": i.identifier, "scheme": "DOI"}
         else:
-            x = {"id": i.identifier,
-                "scheme": "OTHER_ID",
-                "subScheme": i.id_type}
+            x = {"id": i.identifier, "scheme": "OTHER_ID", "subScheme": i.id_type}
         local_ids.append(x)
 
-    local_ids.append({"id": f'janeway_{article.pk}',
-                      "scheme": "OTHER_ID",
-                      "subScheme": "other"})
+    local_ids.append(
+        {"id": f"janeway_{article.pk}", "scheme": "OTHER_ID", "subScheme": "other"}
+    )
 
     if len(local_ids) > 0:
         item.update({"localIDs": local_ids})
 
     return item, epub
 
+
 def get_default_css_url(journal):
     if JournalUnit.objects.filter(journal=journal).exists():
         return JournalUnit.objects.get(journal=journal).default_css_url
     return None
+
 
 def get_unit(journal):
     if JournalUnit.objects.filter(journal=journal).exists():
@@ -436,10 +516,12 @@ def get_unit(journal):
         unit = journal.code
     return unit
 
+
 def register_doi(article, epub, request):
     try:
         # it would be better to refactor so it doesn't depend directly on ezid plugin
-        from plugins.ezid.logic import register_journal_doi, update_journal_doi # pylint: disable=import-outside-toplevel
+        from plugins.ezid.logic import register_journal_doi, update_journal_doi  # pylint: disable=import-outside-toplevel
+
         if not epub.is_doi_registered:
             enabled, success, result_text = register_journal_doi(article, request)
         else:
@@ -451,37 +533,43 @@ def register_doi(article, epub, request):
     except (ImportError, ModuleNotFoundError):
         # If we don't find the ezid plugin just don't register.  it's fine.
         pass
-    except Exception as e: #pylint: disable=broad-exception-caught
+    except Exception as e:  # pylint: disable=broad-exception-caught
         # log unexpected error and report a shorter message to the user
-        msg = f'An unexpected error occured when registering DOI for {article}: {e}'
+        msg = f"An unexpected error occured when registering DOI for {article}: {e}"
         logger.error(e, exc_info=True)
-        if request: messages.error(request, msg)
+        if request:
+            messages.error(request, msg)
+
 
 def article_error(article, request, msg):
     logger.info(msg)
-    if request: messages.error(request, msg)
-    return ArticlePublicationHistory.objects.create(article=article,
-                                                    success=False,
-                                                    result=msg)
+    if request:
+        messages.error(request, msg)
+    return ArticlePublicationHistory.objects.create(
+        article=article, success=False, result=msg
+    )
+
 
 def send_article(article, configured=False, request=None):
     unit = get_unit(article.journal)
 
     if not article.is_published:
-        return article_error(article, request, f'{article} is not published')
+        return article_error(article, request, f"{article} is not published")
 
     if article.issue is None:
-        return article_error(article, request, f'{article} published without issue')
+        return article_error(article, request, f"{article} published without issue")
 
     if not article.owner:
-        return article_error(article, request, f'{article} published without owner')
+        return article_error(article, request, f"{article} published without owner")
 
     if not article.title:
-        return article_error(article, request, f'{article} published without title')
+        return article_error(article, request, f"{article} published without title")
 
     rg = article.get_render_galley
     if rg and not rg.public:
-        return article_error(article, request, f'Private render galley selected for {article}')
+        return article_error(
+            article, request, f"Private render galley selected for {article}"
+        )
 
     item, epub = get_article_json(article, unit)
     if epub:
@@ -495,9 +583,10 @@ def send_article(article, configured=False, request=None):
             data = json.loads(r.text)
             if "data" in data:
                 di = data["data"]["depositItem"]
-                msg = f'{di["message"]}: {di["id"]}'
+                msg = f"{di['message']}: {di['id']}"
                 logger.info(msg)
-                if request: messages.success(request, msg)
+                if request:
+                    messages.success(request, msg)
                 # try and get the escholarticle again in case it was created
                 epub = get_escholarticle(article)
                 if not epub:
@@ -510,25 +599,30 @@ def send_article(article, configured=False, request=None):
                 else:
                     msg = f"{article} published without DOI"
                     logger.warning(msg)
-                    if request: messages.warning(request, msg)
+                    if request:
+                        messages.warning(request, msg)
             else:
-                msg = f'ERROR sending Article {article.pk} to eScholarship: {data["errors"]}'
+                msg = f"ERROR sending Article {article.pk} to eScholarship: {data['errors']}"
                 return article_error(article, request, msg)
         except json.decoder.JSONDecodeError:
             msg = f"An unexpected API error occured sending {article} to eScholarship"
             apub = article_error(article, request, msg)
             logger.error(r.text)
             return apub
-        except Exception as e: #pylint: disable=broad-exception-caught
-            msg = f'An unexpected error occured when sending {article} to eScholarship: {e}'
+        except Exception as e:  # pylint: disable=broad-exception-caught
+            msg = f"An unexpected error occured when sending {article} to eScholarship: {e}"
             return article_error(article, request, msg)
 
     else:
-        logger.debug(f'Escholarhip Deposit for Article {article.pk}: {variables}')
+        logger.debug(f"Escholarhip Deposit for Article {article.pk}: {variables}")
         msg = f"eScholarship API not configured: {article} not sent"
         return article_error(article, request, msg)
 
-    return ArticlePublicationHistory.objects.create(article=article, success=True,)
+    return ArticlePublicationHistory.objects.create(
+        article=article,
+        success=True,
+    )
+
 
 def send_issue_meta(issue, configured=False):
     success = False
@@ -539,20 +633,27 @@ def send_issue_meta(issue, configured=False):
         # media are hosted at ://domain/media not ://domain/site_code/media
         # this is the most consistent way I can find to generate this url
         j = issue.journal
-        cover_url = utils_logic.build_url(netloc=j.press.domain,
-                                          scheme=j.press.SCHEMES[j.press.is_secure],
-                                          port=None,
-                                          path=issue.cover_image.url)
+        cover_url = utils_logic.build_url(
+            netloc=j.press.domain,
+            scheme=j.press.SCHEMES[j.press.is_secure],
+            port=None,
+            path=issue.cover_image.url,
+        )
         try:
-            variables = {"input": {"journal": unit,
-                                   "issue": int(issue.issue),
-                                   "volume": issue.volume,
-                                   "coverImageURL": cover_url}}
+            variables = {
+                "input": {
+                    "journal": unit,
+                    "issue": int(issue.issue),
+                    "volume": issue.volume,
+                    "coverImageURL": cover_url,
+                }
+            }
         except ValueError:
             success = False
-            msg = f"Cannot upload cover images for non-integer issue number {issue.issue}"
+            msg = (
+                f"Cannot upload cover images for non-integer issue number {issue.issue}"
+            )
             return success, msg
-
 
         if configured:
             r = send_to_eschol(ISSUE_QUERY, variables)
@@ -560,7 +661,10 @@ def send_issue_meta(issue, configured=False):
             if "errors" in d:
                 success = False
                 msg = ";".join([x["message"] for x in d["errors"]])
-            elif "data" in d and d["data"]["updateIssue"]["message"] == "Cover Image uploaded":
+            elif (
+                "data" in d
+                and d["data"]["updateIssue"]["message"] == "Cover Image uploaded"
+            ):
                 success = True
                 msg = d["data"]["updateIssue"]["message"]
             else:
@@ -568,7 +672,7 @@ def send_issue_meta(issue, configured=False):
                 msg = r.text
         else:
             success = True
-            msg = f'Escholarship deposit {issue}: {variables}'
+            msg = f"Escholarship deposit {issue}: {variables}"
             logger.debug(msg)
     else:
         success = True
@@ -576,12 +680,14 @@ def send_issue_meta(issue, configured=False):
 
     return success, msg
 
+
 def is_configured():
-    if hasattr(settings, 'ESCHOL_API_URL'):
+    if hasattr(settings, "ESCHOL_API_URL"):
         return True
 
     logger.info("Escholarship API not configured.")
     return False
+
 
 def issue_to_eschol(**options):
     request = options.get("request")
@@ -602,10 +708,11 @@ def issue_to_eschol(**options):
             ipub.success = ipub.success and apub.success
             apub.issue_pub = ipub
             apub.save()
-    except Exception as e: #pylint: disable=broad-exception-caught
-        msg = f'An unexpected error occured when sending {issue} to eScholarship: {e}'
+    except Exception as e:  # pylint: disable=broad-exception-caught
+        msg = f"An unexpected error occured when sending {issue} to eScholarship: {e}"
         logger.error(e, exc_info=True)
-        if request: messages.error(request, msg)
+        if request:
+            messages.error(request, msg)
         ipub.success = False
         ipub.result = msg
 
@@ -614,8 +721,9 @@ def issue_to_eschol(**options):
 
     return ipub
 
+
 def article_to_eschol(**options):
-    request = options.get('request')
+    request = options.get("request")
     article = options.get("article")
     configured = is_configured()
 

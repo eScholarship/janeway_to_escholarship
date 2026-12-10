@@ -6,6 +6,7 @@ from django.conf import settings
 from journal.models import Journal
 from submission.models import Article
 
+
 class JournalUnit(models.Model):
     journal = models.OneToOneField(Journal, null=True, on_delete=models.CASCADE)
     unit = models.CharField(max_length=50)
@@ -13,6 +14,7 @@ class JournalUnit(models.Model):
 
     def __str__(self):
         return f"{self.journal}: {self.unit}"
+
 
 class EscholArticle(models.Model):
     article = models.ForeignKey(Article, on_delete=models.CASCADE)
@@ -36,6 +38,7 @@ class EscholArticle(models.Model):
         rtext = self.doi_result_text
         return rtext is not None and len(rtext) > 0 and not "success" in rtext
 
+
 class AccessToken(models.Model):
     token = models.CharField(max_length=50)
     date = models.DateField(auto_now_add=True)
@@ -46,13 +49,13 @@ class AccessToken(models.Model):
         self.token = token_urlsafe(32)
         self.save()
 
+
 class ArticlePublicationHistory(models.Model):
     date = models.DateTimeField(auto_now_add=True)
-    article = models.ForeignKey('submission.Article', on_delete=models.CASCADE)
-    issue_pub = models.ForeignKey('IssuePublicationHistory',
-                                  blank=True,
-                                  null=True,
-                                  on_delete=models.CASCADE)
+    article = models.ForeignKey("submission.Article", on_delete=models.CASCADE)
+    issue_pub = models.ForeignKey(
+        "IssuePublicationHistory", blank=True, null=True, on_delete=models.CASCADE
+    )
     success = models.BooleanField()
     result = models.TextField(null=True, blank=True)
 
@@ -72,18 +75,21 @@ class ArticlePublicationHistory(models.Model):
         return s
 
     class Meta:
-        ordering = ['-date']
+        ordering = ["-date"]
+
 
 class IssuePublicationHistory(models.Model):
     date = models.DateTimeField(auto_now_add=True)
-    issue = models.ForeignKey('journal.Issue', on_delete=models.CASCADE)
+    issue = models.ForeignKey("journal.Issue", on_delete=models.CASCADE)
     success = models.BooleanField(default=False)
     is_complete = models.BooleanField(default=False)
     result = models.TextField(null=True, blank=True)
 
     def result_text(self):
         if self.is_complete:
-            total_success = self.articlepublicationhistory_set.filter(success=True).count()
+            total_success = self.articlepublicationhistory_set.filter(
+                success=True
+            ).count()
             total = self.articlepublicationhistory_set.all().count()
             return f"Successfully published {total_success} of {total} articles"
 
@@ -100,4 +106,4 @@ class IssuePublicationHistory(models.Model):
         return f"{self.issue} publication in process"
 
     class Meta:
-        ordering = ['-date']
+        ordering = ["-date"]
