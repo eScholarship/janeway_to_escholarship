@@ -4,20 +4,19 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('eschol', '0008_auto_20240729_2112'),
+        ("eschol", "0008_auto_20240729_2112"),
     ]
 
     operations = [
         migrations.AddField(
-            model_name='issuepublicationhistory',
-            name='is_complete',
+            model_name="issuepublicationhistory",
+            name="is_complete",
             field=models.BooleanField(default=False),
         ),
         migrations.AlterField(
-            model_name='issuepublicationhistory',
-            name='success',
+            model_name="issuepublicationhistory",
+            name="success",
             field=models.BooleanField(default=False),
         ),
     ]

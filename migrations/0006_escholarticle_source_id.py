@@ -4,15 +4,14 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('eschol', '0005_escholarticle_source_name'),
+        ("eschol", "0005_escholarticle_source_name"),
     ]
 
     operations = [
         migrations.AddField(
-            model_name='escholarticle',
-            name='source_id',
+            model_name="escholarticle",
+            name="source_id",
             field=models.CharField(blank=True, max_length=20, null=True),
         ),
     ]

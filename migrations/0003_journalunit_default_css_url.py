@@ -6,15 +6,14 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('eschol', '0002_auto_20220610_1647'),
+        ("eschol", "0002_auto_20220610_1647"),
     ]
 
     operations = [
         migrations.AddField(
-            model_name='journalunit',
-            name='default_css_url',
+            model_name="journalunit",
+            name="default_css_url",
             field=models.URLField(blank=True, null=True),
         ),
     ]
