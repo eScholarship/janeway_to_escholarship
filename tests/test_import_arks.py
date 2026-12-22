@@ -33,24 +33,26 @@ Import metadata:
 "external_identifiers": [{{"name": "source_id", "value": "56302"}}], \
 "journal_transporter_article_uuid": "70e03163-625e-53aa-9b8e-070abf2d1a63"}}"""
 
-class TestImportArks(TestCase):
 
+class TestImportArks(TestCase):
     def setUp(self):
         self.journal, _ = helpers.create_journals()
         self.article = helpers.create_article(self.journal)
 
     def create_log_entry(self, desc):
-        log_entry = LogEntry.add_entry([],
-                                       desc.format(self.article.pk),
-                                       "info",
-                                       None,
-                                       target=self.article,
-                                       subject="Import")
+        log_entry = LogEntry.add_entry(
+            [],
+            desc.format(self.article.pk),
+            "info",
+            None,
+            target=self.article,
+            subject="Import",
+        )
         log_entry.save()
         return log_entry
 
     def get_file_path(self, filename):
-        return f'{os.path.dirname(__file__)}/test_files/{filename}'
+        return f"{os.path.dirname(__file__)}/test_files/{filename}"
 
     def call_command(self, *args, **kwargs):
         out = StringIO()
@@ -104,7 +106,9 @@ class TestImportArks(TestCase):
     @override_settings(JSCHOL_URL="test.test/")
     def test_existing_doi(self):
         _entry = self.create_log_entry(LOG_ENTRY1)
-        Identifier.objects.create(article=self.article, id_type='doi', identifier="10.00000/C40004")
+        Identifier.objects.create(
+            article=self.article, id_type="doi", identifier="10.00000/C40004"
+        )
         self.assertEqual(Identifier.objects.count(), 1)
         i = Identifier.objects.get(article=self.article)
         self.assertEqual(i.identifier, "10.00000/C40004")
@@ -124,10 +128,12 @@ class TestImportArks(TestCase):
 
     @override_settings(JSCHOL_URL="test.test/")
     def test_existing_escholarticle(self):
-        _e = EscholArticle.objects.create(article=self.article,
-                                          ark='ark:/13030/qt00000002',
-                                          source_name='ojs',
-                                          source_id="999")
+        _e = EscholArticle.objects.create(
+            article=self.article,
+            ark="ark:/13030/qt00000002",
+            source_name="ojs",
+            source_id="999",
+        )
         _entry = self.create_log_entry(LOG_ENTRY1)
         _out = self.call_command(self.journal.code, self.get_file_path("test1.tsv"))
         self.assertEqual(EscholArticle.objects.count(), 1)

@@ -4,8 +4,10 @@ from plugins.eschol.models import EscholArticle
 
 import csv
 
+
 class Command(BaseCommand):
     """Adds source_ids for EscholArticles that have other sources"""
+
     help = "Adds source_ids for EscholArticles that have other sources"
 
     def add_arguments(self, parser):
@@ -13,7 +15,9 @@ class Command(BaseCommand):
             "journal_code", help="`code` of the journal to add arks", type=str
         )
         parser.add_argument(
-            "import_file", help="path to an export file containing the ojs ids and arks", type=str
+            "import_file",
+            help="path to an export file containing the ojs ids and arks",
+            type=str,
         )
 
     def handle(self, *args, **options):
@@ -21,12 +25,17 @@ class Command(BaseCommand):
         import_file = options.get("import_file")
 
         arks = {}
-        with open(import_file, 'r') as csvfile:
+        with open(import_file, "r") as csvfile:
             reader = csv.DictReader(csvfile, delimiter="\t")
             for row in reader:
-                arks[row["id"]] = {"source": row["source"], "external_id": row["external_id"]}
+                arks[row["id"]] = {
+                    "source": row["source"],
+                    "external_id": row["external_id"],
+                }
 
-        for a in EscholArticle.objects.filter(article__journal__code=code).exclude(source_name=None):
+        for a in EscholArticle.objects.filter(article__journal__code=code).exclude(
+            source_name=None
+        ):
             ark = f"qt{a.get_short_ark()}"
             if ark in arks:
                 row = arks[ark]

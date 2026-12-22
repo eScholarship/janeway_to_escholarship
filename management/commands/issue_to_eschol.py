@@ -4,8 +4,10 @@ from journal.models import Issue
 from plugins.eschol import logic
 from plugins.eschol.models import EscholArticle
 
+
 class Command(BaseCommand):
-    """ Deposits specified issue in escholarship via graphql api"""
+    """Deposits specified issue in escholarship via graphql api"""
+
     help = "Deposits specified issue in escholarship via graphql api"
 
     def add_arguments(self, parser):
@@ -27,6 +29,6 @@ class Command(BaseCommand):
                 print(apub.result)
             epub = EscholArticle.objects.get(article=apub.article)
             if epub.has_doi_error():
-                print(f'\tDOI registered {apub.article.get_doi()}')
+                print(f"\tDOI registered {apub.article.get_doi()}")
             else:
-                print(f'\tDOI not registered: {epub.doi_result_text}')
+                print(f"\tDOI not registered: {epub.doi_result_text}")

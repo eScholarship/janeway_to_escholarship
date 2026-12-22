@@ -6,15 +6,14 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('eschol', '0001_initial'),
+        ("eschol", "0001_initial"),
     ]
 
     operations = [
         migrations.AlterField(
-            model_name='journalunit',
-            name='unit',
+            model_name="journalunit",
+            name="unit",
             field=models.CharField(max_length=50),
         ),
     ]

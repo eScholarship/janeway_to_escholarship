@@ -6,20 +6,19 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('eschol', '0003_journalunit_default_css_url'),
+        ("eschol", "0003_journalunit_default_css_url"),
     ]
 
     operations = [
         migrations.AddField(
-            model_name='escholarticle',
-            name='doi_result_text',
+            model_name="escholarticle",
+            name="doi_result_text",
             field=models.TextField(blank=True, null=True),
         ),
         migrations.AddField(
-            model_name='escholarticle',
-            name='is_doi_registered',
+            model_name="escholarticle",
+            name="is_doi_registered",
             field=models.BooleanField(default=False),
         ),
     ]

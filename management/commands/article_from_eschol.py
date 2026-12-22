@@ -3,8 +3,10 @@ from django.conf import settings
 
 import requests, pprint, json
 
+
 class Command(BaseCommand):
     """Retrieves and prints a given article from escholarship via graphql api"""
+
     help = "Retrieves and prints a given article from escholarship via graphql api"
 
     def add_arguments(self, parser):
@@ -62,11 +64,10 @@ class Command(BaseCommand):
         variables = {"id": ark}
 
         url = settings.ESCHOL_API_URL
-        #params = {'access': settings.ESCHOL_ACCESS_TOKEN}
-        #headers = {"Privileged": settings.ESCHOL_PRIV_KEY}
-        r = requests.post(url, json={'query': query, 'variables': variables})
+        # params = {'access': settings.ESCHOL_ACCESS_TOKEN}
+        # headers = {"Privileged": settings.ESCHOL_PRIV_KEY}
+        r = requests.post(url, json={"query": query, "variables": variables})
 
         json_data = json.loads(r.text)
 
         pprint.pprint(json_data)
-
