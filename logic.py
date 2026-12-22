@@ -309,11 +309,17 @@ def get_article_json(article, unit):
     if article.custom_how_to_cite:
         item["customCitation"] = article.custom_how_to_cite
 
+    # escholarship barfs if only one of fpage and lpage are set
+    # so if one is set and the other is not make them the same page
     if article.first_page:
         item["fpage"] = str(article.first_page)
+        if not article.last_page:
+            item["lpage"] = str(article.first_page)
 
     if article.last_page:
         item["lpage"] = str(article.last_page)
+        if not article.first_page:
+            item["fpage"] = str(article.last_page)
 
     if article.language:
         item["language"] = article.language
