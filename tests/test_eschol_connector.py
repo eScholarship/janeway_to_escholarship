@@ -439,7 +439,6 @@ class EscholConnectorTest(TestCase):
         self.assertEqual(int(j["fpage"]), 34)
         self.assertEqual(int(j["lpage"]), 34)
 
-
     def test_kitchen_sink(self):
         issue = helpers.create_issue(self.journal, articles=[self.article])
         issue.issue_description = "Test issue description<br>"
