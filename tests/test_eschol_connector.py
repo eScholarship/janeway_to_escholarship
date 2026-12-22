@@ -431,6 +431,14 @@ class EscholConnectorTest(TestCase):
         j, _ = logic.get_article_json(test_article, logic.get_unit(self.journal))
         self.assertEqual(j["orderInSection"], 20001)
 
+    def test_page_none(self):
+        self.article.first_page = None
+        self.article.last_page = 34
+        self.article.save()
+        j, _ = logic.get_article_json(self.article, logic.get_unit(self.journal))
+        self.assertEqual(int(j["fpage"]), 34)
+        self.assertEqual(int(j["lpage"]), 34)
+
     def test_kitchen_sink(self):
         issue = helpers.create_issue(self.journal, articles=[self.article])
         issue.issue_description = "Test issue description<br>"
@@ -481,7 +489,7 @@ class EscholConnectorTest(TestCase):
         # self.article.funders.add(funder)
 
         self.article.save()
-        author.snapshot_self(self.article)
+        author.snapshot_as_author(self.article)
 
         self.journal.issn = "1111-1111"
         self.journal.save()
